@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#000000">
+  <title>Playing · Romhack Arcade</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/app.css">
+  <link rel="stylesheet" href="css/player.css">
+</head>
+<body class="player">
+  <header class="hud">
+    <a class="btn icon" href="./" id="back" aria-label="Back to library"></a>
+    <div class="hud-title" id="title"></div>
+    <button class="btn" id="ff" aria-label="Fast-forward" aria-pressed="false"></button>
+    <button class="btn" id="slots-btn" aria-label="Save states"></button>
+  </header>
+  <div id="stage"><div id="game"></div></div>
+
+  <aside class="panel" id="panel" hidden aria-label="Save states">
+    <div class="panel-head">
+      <h2>Save states</h2>
+      <button class="btn icon" id="panel-close" aria-label="Close"></button>
+    </div>
+    <p class="panel-hint">The emulator's own save/load state buttons and hotkeys use the highlighted slot.</p>
+    <div class="slots" id="slots"></div>
+    <h3>In-game save</h3>
+    <p class="panel-hint" id="save-info">Your in-game save is backed up here automatically every 30 seconds and when you leave.</p>
+    <div class="row">
+      <button class="btn" id="save-export"></button>
+      <button class="btn" id="save-import"></button>
+    </div>
+  </aside>
+
+  <script type="module" src="js/player.js"></script>
+</body>
+</html>

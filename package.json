@@ -1,0 +1,10 @@
+{
+  "name": "romhack-emulator",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --test",
+    "serve": "node scripts/build.mjs && node scripts/serve.mjs"
+  }
+}
