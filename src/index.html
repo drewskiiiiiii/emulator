@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0e1014">
+  <meta name="description" content="Play GBA and Nintendo DS romhacks in your browser, offline.">
+  <title>Romhack Arcade</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+  <header class="topbar">
+    <h1>Romhack Arcade <span id="count"></span></h1>
+    <button class="btn" id="install" hidden>Install</button>
+    <button class="btn primary" id="add-btn"></button>
+  </header>
+
+  <main>
+    <div class="grid" id="grid"></div>
+    <div class="empty" id="empty" hidden>
+      <h2>Your library is empty</h2>
+      <p>Add a GBA or DS ROM you own. If you're playing a romhack, add its .ips, .ups or .bps patch too and it's applied right here in your browser. Nothing is uploaded.</p>
+      <button class="btn primary" id="empty-add">Add a game</button>
+    </div>
+  </main>
+
+  <footer id="storage"></footer>
+
+  <dialog id="add-dialog">
+    <form method="dialog" id="add-form">
+      <h2>Add a game</h2>
+      <div class="field">
+        <label>ROM (.gba or .nds)</label>
+        <label class="file" id="rom-label"><input type="file" id="rom-input" accept=".gba,.nds"><span>Choose a ROM file</span></label>
+      </div>
+      <div class="field">
+        <label>Patch (optional: .ips, .ups, .bps, or the .zip it came in)</label>
+        <label class="file" id="patch-label"><input type="file" id="patch-input" accept=".ips,.ups,.bps,.zip"><span>Choose a patch file</span></label>
+      </div>
+      <div class="field">
+        <label for="title-input">Name</label>
+        <input type="text" id="title-input" placeholder="Shown in your library" autocomplete="off">
+      </div>
+      <p class="error" id="add-error" hidden></p>
+      <div class="actions">
+        <button class="btn" type="button" id="add-cancel">Cancel</button>
+        <button class="btn primary" id="add-submit" value="add">Add to library</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="game-dialog">
+    <h2 id="game-dialog-title"></h2>
+    <div class="menu-list">
+      <button class="btn" data-action="rename"></button>
+      <button class="btn" data-action="export-save"></button>
+      <button class="btn" data-action="import-save"></button>
+      <button class="btn" data-action="export-rom"></button>
+      <button class="btn danger" data-action="delete"></button>
+    </div>
+    <div class="actions"><button class="btn" data-action="close">Close</button></div>
+  </dialog>
+
+  <script type="module" src="js/library.js"></script>
+</body>
+</html>
