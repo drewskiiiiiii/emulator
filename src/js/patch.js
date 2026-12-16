@@ -92,8 +92,19 @@ function checkFooter(rom, patch, kind) {
   return { sourceCrc: u32le(patch, end), targetCrc: u32le(patch, end + 4), actual: crc32(rom) };
 }
 
-function crcWarning(expected, actual) {
-  return `This patch expects a different base ROM (CRC32 ${hex(expected)}, yours is ${hex(actual)}). The patched game may not work. Check the romhack's instructions for the right ROM version.`;
+// Base ROMs most Pokémon romhacks target, by CRC32.
+const KNOWN_BASES = {
+  0xdd88761c: "Pokémon FireRed (USA) v1.0, often labelled \"1636 (Squirrels)\"",
+  0x84ee4776: "Pokémon FireRed (USA) v1.1",
+  0xd69c96cc: "Pokémon LeafGreen (USA) v1.0",
+  0x1f1c08fb: "Pokémon Emerald (USA)",
+  0xf0815ee7: "Pokémon Ruby (USA) v1.0",
+};
+
+function crcWarning(expected, actual, target) {
+  if (actual === target) return "This ROM already has this patch applied. Add it without the patch.";
+  const want = KNOWN_BASES[expected] ? `a clean ${KNOWN_BASES[expected]}` : `a ROM with CRC32 ${hex(expected)}`;
+  return `This patch needs ${want}, but your ROM's CRC32 is ${hex(actual)}, so it's a different version or already modified. The patched game will probably not work.`;
 }
 
 export function applyUPS(rom, patch) {
@@ -113,7 +124,7 @@ export function applyUPS(rom, patch) {
     }
   }
   const result = { rom: out };
-  if (actual !== sourceCrc || rom.length !== inSize) result.warning = crcWarning(sourceCrc, actual);
+  if (actual !== sourceCrc || rom.length !== inSize) result.warning = crcWarning(sourceCrc, actual, targetCrc);
   else if (crc32(out) !== targetCrc) result.warning = "The patched ROM's checksum doesn't match what the patch expects. The game may not work.";
   return result;
 }
@@ -147,7 +158,30 @@ export function applyBPS(rom, patch) {
     }
   }
   const result = { rom: out };
-  if (actual !== sourceCrc || rom.length !== srcSize) result.warning = crcWarning(sourceCrc, actual);
+  if (actual !== sourceCrc || rom.length !== srcSize) result.warning = crcWarning(sourceCrc, actual, targetCrc);
   else if (crc32(out) !== targetCrc) result.warning = "The patched ROM's checksum doesn't match what the patch expects. The game may not work.";
   return result;
+}
+
+// Romhacks usually ship their patch inside a .zip. Returns the first .ips/.ups/.bps in it.
+export async function patchFromZip(zip) {
+  const dv = new DataView(zip.buffer, zip.byteOffset, zip.byteLength);
+  let eocd = zip.length - 22;
+  while (eocd >= 0 && dv.getUint32(eocd, true) !== 0x06054b50) eocd--;
+  if (eocd < 0) throw new Error("That .zip file is damaged.");
+  let pos = dv.getUint32(eocd + 16, true);
+  for (let n = dv.getUint16(eocd + 10, true); n > 0; n--) {
+    const method = dv.getUint16(pos + 10, true), size = dv.getUint32(pos + 20, true);
+    const nameLen = dv.getUint16(pos + 28, true), local = dv.getUint32(pos + 42, true);
+    const name = new TextDecoder().decode(zip.subarray(pos + 46, pos + 46 + nameLen));
+    pos += 46 + nameLen + dv.getUint16(pos + 30, true) + dv.getUint16(pos + 32, true);
+    if (!/\.(ips|ups|bps)$/i.test(name)) continue;
+    const start = local + 30 + dv.getUint16(local + 26, true) + dv.getUint16(local + 28, true);
+    const data = zip.subarray(start, start + size);
+    if (method === 0) return { name, patch: data.slice() };
+    if (method !== 8) throw new Error(`${name} in the .zip uses an unsupported compression method.`);
+    const stream = new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+    return { name, patch: new Uint8Array(await new Response(stream).arrayBuffer()) };
+  }
+  throw new Error("No .ips, .ups or .bps patch found in that .zip.");
 }

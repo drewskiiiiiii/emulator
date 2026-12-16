@@ -1,5 +1,5 @@
 import * as db from "./db.js";
-import { applyPatch } from "./patch.js";
+import { applyPatch, patchFromZip } from "./patch.js";
 import { detectSystem, romInfo, titleFromFile } from "./rom.js";
 import { $, download, esc, icon, pickFile, readBytes, registerServiceWorker, safeName, timeAgo, toast } from "./ui.js";
 
@@ -55,13 +55,20 @@ async function showStorage() {
 const addDialog = $("#add-dialog");
 const romInput = $("#rom-input"), patchInput = $("#patch-input"), titleInput = $("#title-input");
 let titleTouched = false;
+let acceptedWarning = null; // set once the user has seen a base-ROM warning and chose "Add anyway"
+
+function resetSubmit() {
+  acceptedWarning = null;
+  $("#add-submit").textContent = "Add to library";
+  $("#add-error").hidden = true;
+}
 
 function openAdd() {
   $("#add-form").reset();
   for (const id of ["rom-label", "patch-label"]) $(`#${id}`).classList.remove("has");
   $("#rom-label span").textContent = "Choose a ROM file";
   $("#patch-label span").textContent = "Choose a patch file";
-  $("#add-error").hidden = true;
+  resetSubmit();
   titleTouched = false;
   addDialog.showModal();
 }
@@ -72,6 +79,7 @@ $("#add-cancel").onclick = () => addDialog.close();
 
 for (const [input, label] of [[romInput, "#rom-label"], [patchInput, "#patch-label"]]) {
   input.onchange = () => {
+    resetSubmit();
     const f = input.files[0];
     $(label).classList.toggle("has", !!f);
     $(`${label} span`).textContent = f ? f.name : "Choose a file";
@@ -85,7 +93,7 @@ $("#add-form").addEventListener("submit", async e => {
   e.preventDefault();
   const err = $("#add-error");
   err.hidden = true;
-  const showError = msg => { err.textContent = msg; err.hidden = false; };
+  const showError = (msg, cls = "error") => { err.textContent = msg; err.className = cls; err.hidden = false; };
   const romFile = romInput.files[0];
   if (!romFile) return showError("Choose a ROM file first.");
   const submit = $("#add-submit");
@@ -97,7 +105,15 @@ $("#add-form").addEventListener("submit", async e => {
     let warning;
     const patchFile = patchInput.files[0];
     if (patchFile) {
-      ({ rom, warning } = applyPatch(rom, await readBytes(patchFile)));
+      let patch = await readBytes(patchFile);
+      if (patchFile.name.toLowerCase().endsWith(".zip")) ({ patch } = await patchFromZip(patch));
+      ({ rom, warning } = applyPatch(rom, patch));
+    }
+    // A wrong base ROM gives a broken game, so make the user confirm before it lands in the library.
+    if (warning && warning !== acceptedWarning) {
+      acceptedWarning = warning;
+      submit.textContent = "Add anyway";
+      return showError(warning, "warning");
     }
     const info = romInfo(rom, system);
     const game = {
@@ -109,7 +125,7 @@ $("#add-form").addEventListener("submit", async e => {
     await db.putGame(game);
     db.requestPersistence();
     addDialog.close();
-    toast(warning || `Added ${game.title}`, warning ? 9000 : 3000);
+    toast(`Added ${game.title}`);
     render();
   } catch (ex) {
     showError(ex.message || String(ex));

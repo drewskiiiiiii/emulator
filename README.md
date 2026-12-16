@@ -5,7 +5,9 @@ A static web app for playing GBA and Nintendo DS romhacks in the browser, built 
 installable as an offline PWA.
 
 - **Bring your own ROM.** Nothing is hosted or uploaded. Add a `.gba` or `.nds` file and,
-  optionally, an `.ips`, `.ups` or `.bps` patch, which is applied in the browser.
+  optionally, an `.ips`, `.ups` or `.bps` patch (or the `.zip` it came in), which is applied in
+  the browser. If the patch was made for a different base ROM, you are told which one it needs
+  before the game is added.
 - **Library.** Patched ROMs, in-game saves and save states live in IndexedDB on your device.
   A game's card shows the screenshot from its latest save state.
 - **Save states.** 8 slots per game with screenshots. Export or import any slot (`.state`)

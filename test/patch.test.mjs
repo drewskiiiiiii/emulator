@@ -43,7 +43,7 @@ test("UPS: xor records, size change, CRC checks", () => {
   const res = applyPatch(src, patch);
   assert.deepEqual(res.rom, dst);
   assert.equal(res.warning, undefined);
-  assert.match(applyPatch(bytes(1, 2, 3, 4), patch).warning, /different base ROM/);
+  assert.match(applyPatch(bytes(1, 2, 3, 4), patch).warning, /needs a ROM with CRC32/);
 });
 
 test("BPS: all four commands", () => {
@@ -78,4 +78,27 @@ test("rejects corrupted and unknown patches", () => {
   patch[5] ^= 1;
   assert.throws(() => applyPatch(src, patch), /corrupted/);
   assert.throws(() => applyPatch(src, bytes(ascii("NOPE"))), /Unrecognized/);
+});
+
+test("patchFromZip finds and inflates the patch", async () => {
+  const { deflateRawSync } = await import("node:zlib");
+  const { patchFromZip } = await import("../src/js/patch.js");
+  const enc = s => new TextEncoder().encode(s);
+  const entries = [["readme.txt", enc("hi"), 0], ["Hack.ups", enc("UPS1 payload payload payload"), 8]];
+  const locals = [], centrals = [];
+  let offset = 0;
+  for (const [name, raw, method] of entries) {
+    const data = method ? deflateRawSync(raw) : raw, n = enc(name);
+    const h = Buffer.alloc(30); h.writeUInt32LE(0x04034b50, 0); h.writeUInt16LE(method, 8);
+    h.writeUInt32LE(data.length, 18); h.writeUInt32LE(raw.length, 22); h.writeUInt16LE(n.length, 26);
+    const c = Buffer.alloc(46); c.writeUInt32LE(0x02014b50, 0); c.writeUInt16LE(method, 10);
+    c.writeUInt32LE(data.length, 20); c.writeUInt32LE(raw.length, 24); c.writeUInt16LE(n.length, 28); c.writeUInt32LE(offset, 42);
+    locals.push(h, n, data); centrals.push(c, n);
+    offset += 30 + n.length + data.length;
+  }
+  const cd = Buffer.concat(centrals), end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(2, 10); end.writeUInt32LE(cd.length, 12); end.writeUInt32LE(offset, 16);
+  const res = await patchFromZip(new Uint8Array(Buffer.concat([...locals, cd, end])));
+  assert.equal(res.name, "Hack.ups");
+  assert.equal(new TextDecoder().decode(res.patch), "UPS1 payload payload payload");
 });
